@@ -1,0 +1,112 @@
+---
+- name: Install Clickhouse
+  hosts: clickhouse
+  become: true
+  vars_files:
+    - "../inventory/group_vars/chouse.yml"
+  handlers:
+    - name: Start clickhouse service
+      ansible.builtin.service:
+        name: clickhouse-server
+        state: restarted
+        enabled: true
+
+  tasks:
+    - name: Clickhouse installation
+      block:
+      # !!! NOT WORKING NOW !!! - remove all data from group_vars/chouse.yml
+      #   - name: Get clickhouse deb packages
+      #     # For Ubuntu/Debian use apt packages
+      #     ansible.builtin.get_url:
+      #       url: "https://packages.clickhouse.com/deb/stable/{{ item }}_{{ clickhouse_version }}_amd64.deb"
+      #       dest: "/tmp/{{ item }}_{{ clickhouse_version }}.deb"
+      #       owner: root
+      #       group: root
+      #       mode: '0644'
+      #     loop: "{{ clickhouse_packages }}"
+      # # rescue:
+      # #   - name: Get clickhouse deb packages (fallback)
+      # #     ansible.builtin.get_url:
+      # #       url: "https://packages.clickhouse.com/deb/stable/{{ item }}_{{ clickhouse_version }}_amd64.deb" # check mirror
+      # #       dest: "/tmp/clickhouse-common-static-{{ clickhouse_version }}.deb"
+      # #       owner: root
+      # #       group: root
+      # #       mode: '0644'
+
+      #   - name: Install clickhouse packages (Ubuntu)
+      #     # For Ubuntu/Debian use apt module
+      #     ansible.builtin.apt:
+      #       deb:
+      #         - clickhouse-client_{{ clickhouse_version }}.deb
+      #         - clickhouse-server_{{ clickhouse_version }}.deb
+      #         - clickhouse-common-static_{{ clickhouse_version }}.deb
+      #       state: present
+      #     notify: Start clickhouse service
+      #     become: true    # поднимаем права до root
+
+      #     # For RHEL/CentOS 7 use yum module
+      #     # ansible.builtin.yum:
+      #     #   name:
+      #     #     - clickhouse-common-static_{{ clickhouse_version }}.rpm
+      #     #     - clickhouse-client_{{ clickhouse_version }}.rpm
+      #     #     - clickhouse-server_{{ clickhouse_version }}.rpm
+      #     #   state: present
+      #     # notify: Start clickhouse service
+
+        # - name: Add ClickHouse GPG key
+        #   ansible.builtin.get_url:
+        #     url: "https://packages.clickhouse.com/rpm/lts/repomd.xml.key"
+        #     dest: /usr/share/keyrings/clickhouse.gpg
+        #     mode: '0644'
+
+        - name: Add ClickHouse apt repo (без GPG ключа)
+          ansible.builtin.apt_repository:
+            repo: "deb [trusted=yes] https://packages.clickhouse.com/deb stable main"
+            state: present
+
+        - name: Update apt cache
+          ansible.builtin.apt:
+            update_cache: true
+
+        - name: Install ClickHouse packages
+          ansible.builtin.apt:
+            name:
+              - clickhouse-client
+              - clickhouse-server
+              - clickhouse-common-static
+            state: present
+            update_cache: true
+
+        # - name: Start Clickhouse server
+        #   ansible.builtin.shell: "clickhouse-server --config-file=/etc/clickhouse-server/config.xml &"
+        #   args:
+        #     creates: /var/lib/clickhouse
+        #   become: true
+
+        - name: Ensure ClickHouse server is started and enabled
+          ansible.builtin.service:
+            name: clickhouse-server
+            state: started
+            enabled: true
+
+        - name: Wait for ClickHouse to start
+          ansible.builtin.wait_for:
+            host: "localhost"
+            port: 9000
+            delay: 2
+            timeout: 30
+
+        - name: Ensure clickhouse-server is started
+          ansible.builtin.service:
+            name: clickhouse-server
+            state: started
+            enabled: true
+
+        - name: Flush handlers
+          ansible.builtin.meta: flush_handlers
+
+        - name: Create database
+          ansible.builtin.command: "clickhouse-client -q 'create database logs;'"
+          register: create_db
+          failed_when: create_db.rc != 0 and create_db.rc != 82
+          changed_when: create_db.rc == 0

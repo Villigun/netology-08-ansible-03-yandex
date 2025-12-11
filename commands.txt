@@ -1,0 +1,29 @@
+Формирование JSON с IP адресами ВМок на основании terraform.output
+terraform output -json vm_public_ips > vm_ips.json
+
+Запуск скрипта для автоматического формирования инвентаря ansible
+bash scripts/generate_inventory.sh
+
+ansible-playbook -i ../ansible/inventory/hosts ../ansible/playbooks/lhouse.yml
+ansible-playbook -i ../ansible/inventory/hosts ../ansible/playbooks/chouse.yml
+ansible-playbook -i ../ansible/inventory/hosts ../ansible/playbooks/vector.yml
+
+ssh -i ~/.ssh/id_ed25519_user@vvk ubuntu@130.193.48.121
+
+# Для запуска проекта из директории ~/08-ansible-03-yandex/terraform
+terraform apply -auto-approve
+bash ./scripts/generate_inventory.sh
+ansible-playbook -i ../ansible/inventory/hosts ../ansible/playbooks/site.yml
+terraform destroy -auto-approve
+# или можно скриптом
+bash ./start.sh
+
+Для того, чтобы ansible подключался по SSH к виртуалкам, на хостовой машине надо выполнить это:
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519@ansible
+ssh-add -l
+
+tree -L 4 ansible
+
+curl http://89.169.158.134:8123
+

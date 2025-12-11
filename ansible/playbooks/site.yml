@@ -1,0 +1,9 @@
+---
+- name: Install and configure ClickHouse
+  import_playbook: chouse.yml
+
+- name: Install and configure Lighthouse
+  import_playbook: lhouse.yml
+
+- name: Install and configure Vector
+  import_playbook: vector.yml

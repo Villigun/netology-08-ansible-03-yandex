@@ -1,0 +1,77 @@
+---
+- name: Install and configure Vector
+  hosts: vector
+  become: true
+  tasks:
+
+    - name: Install supervisor
+      ansible.builtin.apt:
+        name: supervisor
+        state: present
+        update_cache: true
+
+    - name: Ensure supervisor is running
+      ansible.builtin.service:
+        name: supervisor
+        state: started
+        enabled: true
+
+    - name: Ensure prerequisites
+      ansible.builtin.apt:
+        name: curl
+        state: present
+
+    - name: Download Vector install script
+      ansible.builtin.get_url:
+        url: https://sh.vector.dev
+        dest: /tmp/vector-install.sh
+        mode: '0755'
+
+    - name: Run Vector install script
+      ansible.builtin.command: /tmp/vector-install.sh -y
+      args:
+        creates: /root/.vector/bin/vector
+
+    - name: Ensure Vector config directory exists
+      ansible.builtin.file:
+        path: /etc/vector
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Deploy Vector config from template
+      ansible.builtin.template:
+        src: ../templatest/vector.j2
+        dest: /etc/vector/vector.toml
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Create Vector data dir
+      ansible.builtin.file:
+        path: /var/lib/vector
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Vector supervisor config
+      ansible.builtin.copy:
+        dest: /etc/supervisor/conf.d/vector.conf
+        content: |
+          [program:vector]
+          command=/root/.vector/bin/vector --config /etc/vector/vector.toml
+          autostart=true
+          autorestart=true
+          stdout_logfile=/var/log/vector.log
+          stderr_logfile=/var/log/vector.err
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Reread supervisor
+      ansible.builtin.command: /usr/bin/supervisorctl reread
+
+    - name: Update supervisor config
+      ansible.builtin.command: /usr/bin/supervisorctl update

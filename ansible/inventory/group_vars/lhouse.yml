@@ -1,0 +1,9 @@
+lighthouse_archive: "lighthouse.zip"
+lighthouse_local_src: "files/lighthouse.zip"
+
+lighthouse_download_path: "/tmp/{{ lighthouse_archive }}"
+lighthouse_install_dir: "/var/www/lighthouse"
+
+lighthouse_nginx_config: "/etc/nginx/sites-available/lighthouse.conf"
+lighthouse_nginx_link: "/etc/nginx/sites-enabled/lighthouse.conf"
+lighthouse_listen_port: 8123

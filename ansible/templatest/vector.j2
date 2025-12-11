@@ -1,0 +1,25 @@
+# ---- Метрики самого Vector ----
+[sources.internal_metrics]
+type = "internal_metrics"
+
+[sinks.console]
+type = "console"
+inputs = ["internal_metrics"]
+encoding.codec = "json"
+
+[sinks.prometheus]
+type = "prometheus_exporter"
+inputs = ["internal_metrics"]   # <--- ВАЖНО: только metrics source
+address = "0.0.0.0:9090"
+
+# ---- Логи ----
+[sources.log_files]
+type = "file"
+include = ["/var/log/*.log"]
+
+# Если хочешь куда-то выводить логи, добавь log sink:
+[sinks.log_console]
+type = "console"
+inputs = ["log_files"]
+encoding.codec = "text"
+

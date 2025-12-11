@@ -1,0 +1,77 @@
+---
+- name: Install Lighthouse on Ubuntu
+  hosts: lighthouse
+  become: true
+  vars_files:
+    - ../inventory/group_vars/lhouse.yml
+
+  handlers:
+    - name: Restart nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
+        enabled: true
+
+  tasks:
+
+    - name: Copy prepared lighthouse archive to remote host
+      ansible.builtin.copy:
+        src: "{{ lighthouse_local_src }}"
+        dest: "{{ lighthouse_download_path }}"
+        mode: '0644'
+
+    - name: Create lighthouse installation directory
+      ansible.builtin.file:
+        path: "{{ lighthouse_install_dir }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+
+    - name: Ensure unzip is installed
+      ansible.builtin.apt:
+        name: unzip
+        state: present
+      become: true
+
+    - name: Unpack lighthouse to installation directory
+      ansible.builtin.unarchive:
+        src: "{{ lighthouse_download_path }}"
+        dest: "{{ lighthouse_install_dir }}"
+        remote_src: true
+
+    - name: Set permissions for lighthouse directory
+      ansible.builtin.file:
+        path: "{{ lighthouse_install_dir }}"
+        owner: www-data
+        group: www-data
+        recurse: true
+
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Deploy NGINX config for Lighthouse
+      ansible.builtin.copy:
+        dest: "{{ lighthouse_nginx_config }}"
+        mode: "0644"
+        content: |
+          server {
+              listen {{ lighthouse_listen_port }};
+              server_name _;
+              root {{ lighthouse_install_dir }};
+              index index.html;
+
+              location / {
+                  try_files $uri $uri/ =404;
+              }
+          }
+      notify: Restart nginx
+
+    - name: Enable lighthouse nginx site
+      ansible.builtin.file:
+        src: "{{ lighthouse_nginx_config }}"
+        dest: "{{ lighthouse_nginx_link }}"
+        state: link
+      notify: Restart nginx
